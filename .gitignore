@@ -1,0 +1,15 @@
+# Gradle / Build
+.gradle/
+build/
+app/build/
+local.properties
+*.iml
+.idea/
+.DS_Store
+
+# Signing / Keystores
+*.jks
+*.keystore
+
+# Built APKs in root/dist
+dist/

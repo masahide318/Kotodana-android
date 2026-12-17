@@ -1,0 +1,85 @@
+package dev.kotodana.android.service
+
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
+import android.content.Context
+import android.os.Build
+import dev.kotodana.android.data.ClipItem
+import dev.kotodana.android.data.ContentHash
+import dev.kotodana.android.data.KotodanaRepository
+
+class ClipboardController(
+    private val context: Context,
+    private val repository: KotodanaRepository
+) {
+    private val clipboardManager =
+        context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+
+    @Volatile
+    private var lastSelfWriteHash: String? = null
+
+    @Volatile
+    private var lastSelfWriteAt: Long = 0L
+
+    fun writeText(text: String, label: String = "Kotodana") {
+        lastSelfWriteHash = ContentHash.ofText(text)
+        lastSelfWriteAt = System.currentTimeMillis()
+        val clip = ClipData.newPlainText(label, text)
+        clipboardManager.setPrimaryClip(clip)
+    }
+
+    /**
+     * 現在のクリップボード内容を読み取り、履歴へ追加する。
+     * 機密データや直前の自アプリ書き込みはスキップする。
+     */
+    fun captureCurrentClipboard(): ClipItem? {
+        val clip = runCatching { clipboardManager.primaryClip }.getOrNull() ?: return null
+        if (clip.itemCount == 0) return null
+
+        val description = clip.description
+        if (isSensitive(description)) return null
+
+        val text = runCatching { clip.getItemAt(0).coerceToText(context)?.toString() }
+            .getOrNull()
+            ?.takeIf { it.isNotBlank() }
+            ?: return null
+
+        val hash = ContentHash.ofText(text)
+        val now = System.currentTimeMillis()
+        if (hash == lastSelfWriteHash && (now - lastSelfWriteAt) < SELF_WRITE_IGNORE_MS) {
+            return null
+        }
+
+        val sourcePkg = KotodanaAccessibilityService.lastForegroundPackage
+            ?.takeIf { it != context.packageName }
+        val sourceName = sourcePkg?.let { resolveAppName(it) }
+
+        return repository.addHistoryText(
+            text = text,
+            sourcePackage = sourcePkg,
+            sourceName = sourceName,
+            now = now
+        )
+    }
+
+    private fun isSensitive(description: ClipDescription?): Boolean {
+        val extras = description?.extras ?: return false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (extras.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE, false)) return true
+        }
+        return extras.getBoolean("android.content.extra.IS_SENSITIVE", false)
+    }
+
+    private fun resolveAppName(packageName: String): String? {
+        return runCatching {
+            val pm = context.packageManager
+            val info = pm.getApplicationInfo(packageName, 0)
+            pm.getApplicationLabel(info)?.toString()
+        }.getOrNull()
+    }
+
+    companion object {
+        private const val SELF_WRITE_IGNORE_MS = 1500L
+    }
+}
