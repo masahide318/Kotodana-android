@@ -6,6 +6,14 @@ Mac 版 Kotodana の使い勝手をベースに、Kotlin + Jetpack Compose で�
 
 ---
 
+## 画面イメージ
+
+| 他アプリの上でシェルフを表示 | スニペット管理 | クリップボード履歴 |
+| :---: | :---: | :---: |
+| <img src="docs/images/shelf.png" width="240" alt="オーバーレイシェルフ表示" /> | <img src="docs/images/snippets.png" width="240" alt="スニペット管理画面" /> | <img src="docs/images/history.png" width="240" alt="クリップボード履歴画面" /> |
+
+---
+
 ## 主な機能
 
 - **クリップボード履歴の自動記録**
