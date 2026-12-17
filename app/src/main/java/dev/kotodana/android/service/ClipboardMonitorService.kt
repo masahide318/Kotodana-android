@@ -21,11 +21,21 @@ import dev.kotodana.android.MainActivity
 import dev.kotodana.android.R
 import dev.kotodana.android.overlay.OverlayShelfManager
 
+import java.io.BufferedReader
+import java.io.InputStreamReader
+import java.util.concurrent.atomic.AtomicBoolean
+
 class ClipboardMonitorService : Service() {
 
     private lateinit var clipboardManager: ClipboardManager
     private lateinit var overlayManager: OverlayShelfManager
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val logWatcherRunning = AtomicBoolean(false)
+    private var logWatcherThread: Thread? = null
+    private var logcatProcess: Process? = null
+
+    @Volatile
+    private var lastTriggerAt: Long = 0L
 
     private val clipChangedListener = ClipboardManager.OnPrimaryClipChangedListener {
         mainHandler.post {
@@ -45,10 +55,12 @@ class ClipboardMonitorService : Service() {
         KotodanaAccessibilityService.onKeyboardVisibilityChanged = {
             mainHandler.post { syncOverlayHandle() }
         }
+        startLogcatClipboardWatcherIfPermitted()
         syncOverlayHandle()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        startLogcatClipboardWatcherIfPermitted()
         when (intent?.action) {
             ACTION_TOGGLE_SHELF -> overlayManager.toggleShelf()
             ACTION_OPEN_SHELF -> overlayManager.showShelf()
@@ -65,10 +77,61 @@ class ClipboardMonitorService : Service() {
 
     override fun onDestroy() {
         isRunning = false
+        stopLogcatClipboardWatcher()
         KotodanaAccessibilityService.onKeyboardVisibilityChanged = null
         runCatching { clipboardManager.removePrimaryClipChangedListener(clipChangedListener) }
         overlayManager.destroy()
         super.onDestroy()
+    }
+
+    /**
+     * Android 10+ ではバックグラウンドの OnPrimaryClipChangedListener がブロックされ、
+     * ClipboardService が logcat に拒否ログを出力する。
+     * READ_LOGS が許可されていればその瞬間を検知し、一瞬フォーカスを取得して履歴を保存する。
+     */
+    private fun startLogcatClipboardWatcherIfPermitted() {
+        if (!PermissionHelper.hasReadLogsPermission(this)) return
+        if (!logWatcherRunning.compareAndSet(false, true)) return
+
+        val denialMarker = "Denying clipboard access to $packageName"
+        logWatcherThread = Thread {
+            try {
+                val process = ProcessBuilder("logcat", "-T", "1", "ClipboardService:E", "*:S")
+                    .redirectErrorStream(true)
+                    .start()
+                logcatProcess = process
+                BufferedReader(InputStreamReader(process.inputStream)).use { reader ->
+                    while (logWatcherRunning.get()) {
+                        val line = reader.readLine() ?: break
+                        if (line.contains(denialMarker)) {
+                            val now = System.currentTimeMillis()
+                            if (now - lastTriggerAt >= TRIGGER_DEBOUNCE_MS) {
+                                lastTriggerAt = now
+                                mainHandler.post {
+                                    overlayManager.captureClipboardWithBriefFocus()
+                                }
+                            }
+                        }
+                    }
+                }
+            } catch (_: Throwable) {
+                // プロセス停止・権限なし時は静かに終了
+            } finally {
+                logWatcherRunning.set(false)
+            }
+        }.apply {
+            name = "KotodanaClipboardLogWatcher"
+            isDaemon = true
+            start()
+        }
+    }
+
+    private fun stopLogcatClipboardWatcher() {
+        logWatcherRunning.set(false)
+        runCatching { logcatProcess?.destroy() }
+        logcatProcess = null
+        logWatcherThread?.interrupt()
+        logWatcherThread = null
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -138,6 +201,7 @@ class ClipboardMonitorService : Service() {
     companion object {
         private const val CHANNEL_ID = "kotodana_monitor"
         private const val NOTIFICATION_ID = 1001
+        private const val TRIGGER_DEBOUNCE_MS = 500L
 
         const val ACTION_START = "dev.kotodana.android.action.START"
         const val ACTION_STOP = "dev.kotodana.android.action.STOP"

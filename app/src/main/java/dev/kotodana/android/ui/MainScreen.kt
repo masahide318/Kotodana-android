@@ -816,7 +816,8 @@ private fun SettingsTabContent(
     val hasAccessibility = remember(permissionTick) { PermissionHelper.isAccessibilityEnabled(context) }
     val hasNotification = remember(permissionTick) { PermissionHelper.hasNotificationPermission(context) }
     val ignoringBattery = remember(permissionTick) { PermissionHelper.isIgnoringBatteryOptimizations(context) }
-    val adbCommand = "adb shell appops set ${context.packageName} READ_CLIPBOARD allow"
+    val hasReadLogs = remember(permissionTick) { PermissionHelper.hasReadLogsPermission(context) }
+    val adbCommand = "adb shell pm grant ${context.packageName} android.permission.READ_LOGS"
 
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -864,6 +865,13 @@ private fun SettingsTabContent(
                         granted = ignoringBattery,
                         actionLabel = "設定を開く",
                         onClick = { context.startActivity(PermissionHelper.batteryOptimizationIntent(context)) }
+                    )
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp))
+                    PermissionRow(
+                        title = "履歴の自動監視（ADB権限）",
+                        granted = hasReadLogs,
+                        actionLabel = "コマンドコピー",
+                        onClick = { onCopyAdbCommand(adbCommand) }
                     )
                 }
             }

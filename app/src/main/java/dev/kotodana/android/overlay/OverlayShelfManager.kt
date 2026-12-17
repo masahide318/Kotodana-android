@@ -36,9 +36,67 @@ class OverlayShelfManager(private val context: Context) {
     private var shelfView: ComposeView? = null
     private var shelfParams: WindowManager.LayoutParams? = null
     private var shelfLifecycleOwner: OverlayLifecycleOwner? = null
+    private var isCapturingClipboard: Boolean = false
 
     val isShelfShowing: Boolean
         get() = shelfView != null
+
+    /**
+     * Android 10+ のバックグラウンドクリップボード制限を回避するため、
+     * 1x1 の透明オーバーレイで一瞬だけフォーカスを取得してクリップボードを読み取る。
+     */
+    fun captureClipboardWithBriefFocus(onDone: (() -> Unit)? = null) {
+        if (!Settings.canDrawOverlays(context)) {
+            KotodanaApp.instance.clipboard.captureCurrentClipboard()
+            onDone?.invoke()
+            return
+        }
+        if (isCapturingClipboard) {
+            onDone?.invoke()
+            return
+        }
+        isCapturingClipboard = true
+
+        val probe = View(context).apply { alpha = 0f }
+        val params = WindowManager.LayoutParams(
+            1,
+            1,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = 0
+            y = 0
+        }
+
+        var finished = false
+        val finish: (Boolean) -> Unit = { shouldRead ->
+            if (!finished) {
+                finished = true
+                if (shouldRead) {
+                    KotodanaApp.instance.clipboard.captureCurrentClipboard()
+                }
+                runCatching { windowManager.removeView(probe) }
+                isCapturingClipboard = false
+                onDone?.invoke()
+            }
+        }
+
+        probe.viewTreeObserver.addOnWindowFocusChangeListener { hasFocus ->
+            if (hasFocus && !finished) {
+                mainHandler.post { finish(true) }
+            }
+        }
+
+        runCatching {
+            windowManager.addView(probe, params)
+            mainHandler.postDelayed({ finish(true) }, 350L)
+        }.onFailure {
+            finish(false)
+        }
+    }
 
     fun toggleShelf() {
         if (isShelfShowing) hideShelf() else showShelf()
@@ -147,8 +205,16 @@ class OverlayShelfManager(private val context: Context) {
         }
         if (isShelfShowing) return
 
-        // 開いた瞬間の最新クリップボードも取り込む（フォールバック）
-        KotodanaApp.instance.clipboard.captureCurrentClipboard()
+        // 開いた瞬間の最新クリップボードも取り込む（一瞬フォーカスで確実に取得）
+        captureClipboardWithBriefFocus {
+            if (!isShelfShowing) {
+                showShelfInternal()
+            }
+        }
+    }
+
+    private fun showShelfInternal() {
+        if (!Settings.canDrawOverlays(context) || isShelfShowing) return
 
         val lifecycleOwner = OverlayLifecycleOwner().apply { onCreate() }
         shelfLifecycleOwner = lifecycleOwner

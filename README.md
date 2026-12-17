@@ -38,7 +38,7 @@ JAVA_HOME=/Library/Java/JavaVirtualMachines/amazon-corretto-21.jdk/Contents/Home
 2. バックグラウンドでのクリップボード自動監視を有効にするため、PC から以下を 1 回実行します（`scripts/install-and-setup.sh` に含まれています）。
 
 ```sh
-adb shell appops set dev.kotodana.android READ_CLIPBOARD allow
+adb shell pm grant dev.kotodana.android android.permission.READ_LOGS
 ```
 
 > APK を直接端末にダウンロードしてインストールした場合、Android の「制限付き設定」でユーザー補助がグレーアウトすることがあります。その場合は **設定 → アプリ → Kotodana → 右上の「⋮」→「制限付き設定を許可」** を選ぶか、`adb install -r` でインストールしてください。
