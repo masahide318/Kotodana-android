@@ -275,6 +275,7 @@ fun MainScreen() {
                     permissionTick = permissionTick,
                     monitorEnabled = settings.monitorEnabled,
                     edgeHandleEnabled = settings.edgeHandleEnabled,
+                    edgeHandleOnlyWithKeyboard = settings.edgeHandleOnlyWithKeyboard,
                     edgeHandleOnRight = settings.edgeHandleOnRight,
                     onRequestNotification = {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -291,6 +292,15 @@ fun MainScreen() {
                     },
                     onToggleEdgeHandle = { enabled ->
                         prefs.update { it.copy(edgeHandleEnabled = enabled) }
+                        if (settings.monitorEnabled) {
+                            ClipboardMonitorService.start(
+                                context,
+                                ClipboardMonitorService.ACTION_SYNC_SETTINGS
+                            )
+                        }
+                    },
+                    onToggleOnlyWithKeyboard = { onlyWithKeyboard ->
+                        prefs.update { it.copy(edgeHandleOnlyWithKeyboard = onlyWithKeyboard) }
                         if (settings.monitorEnabled) {
                             ClipboardMonitorService.start(
                                 context,
@@ -792,10 +802,12 @@ private fun SettingsTabContent(
     permissionTick: Int,
     monitorEnabled: Boolean,
     edgeHandleEnabled: Boolean,
+    edgeHandleOnlyWithKeyboard: Boolean,
     edgeHandleOnRight: Boolean,
     onRequestNotification: () -> Unit,
     onToggleMonitor: (Boolean) -> Unit,
     onToggleEdgeHandle: (Boolean) -> Unit,
+    onToggleOnlyWithKeyboard: (Boolean) -> Unit,
     onChangeEdgeSide: (Boolean) -> Unit,
     onCopyAdbCommand: (String) -> Unit
 ) {
@@ -908,6 +920,25 @@ private fun SettingsTabContent(
                     }
 
                     if (edgeHandleEnabled) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("キーボード表示時のみ表示", style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    "文字入力中だけ画面端ハンドルを出します",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = edgeHandleOnlyWithKeyboard,
+                                onCheckedChange = onToggleOnlyWithKeyboard
+                            )
+                        }
                         Spacer(modifier = Modifier.height(10.dp))
                         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                             SegmentedButton(

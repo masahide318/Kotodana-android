@@ -31,6 +31,7 @@ class OverlayShelfManager(private val context: Context) {
 
     private var edgeHandleView: View? = null
     private var edgeHandleParams: WindowManager.LayoutParams? = null
+    private var edgeHandleShowingOnRight: Boolean? = null
 
     private var shelfView: ComposeView? = null
     private var shelfParams: WindowManager.LayoutParams? = null
@@ -46,6 +47,7 @@ class OverlayShelfManager(private val context: Context) {
     @SuppressLint("ClickableViewAccessibility")
     fun showEdgeHandle(onRight: Boolean, yFraction: Float) {
         if (!Settings.canDrawOverlays(context)) return
+        if (edgeHandleView != null && edgeHandleShowingOnRight == onRight) return
         hideEdgeHandle()
 
         val density = context.resources.displayMetrics.density
@@ -125,6 +127,7 @@ class OverlayShelfManager(private val context: Context) {
             windowManager.addView(container, params)
             edgeHandleView = container
             edgeHandleParams = params
+            edgeHandleShowingOnRight = onRight
         }
     }
 
@@ -134,6 +137,7 @@ class OverlayShelfManager(private val context: Context) {
         }
         edgeHandleView = null
         edgeHandleParams = null
+        edgeHandleShowingOnRight = null
     }
 
     fun showShelf() {

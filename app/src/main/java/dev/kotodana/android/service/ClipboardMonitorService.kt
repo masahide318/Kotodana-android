@@ -42,6 +42,9 @@ class ClipboardMonitorService : Service() {
         startAsForeground()
         clipboardManager.addPrimaryClipChangedListener(clipChangedListener)
         KotodanaApp.instance.clipboard.captureCurrentClipboard()
+        KotodanaAccessibilityService.onKeyboardVisibilityChanged = {
+            mainHandler.post { syncOverlayHandle() }
+        }
         syncOverlayHandle()
     }
 
@@ -62,6 +65,7 @@ class ClipboardMonitorService : Service() {
 
     override fun onDestroy() {
         isRunning = false
+        KotodanaAccessibilityService.onKeyboardVisibilityChanged = null
         runCatching { clipboardManager.removePrimaryClipChangedListener(clipChangedListener) }
         overlayManager.destroy()
         super.onDestroy()
@@ -71,7 +75,8 @@ class ClipboardMonitorService : Service() {
 
     private fun syncOverlayHandle() {
         val settings = KotodanaApp.instance.prefs.settings.value
-        if (settings.edgeHandleEnabled && Settings.canDrawOverlays(this)) {
+        val keyboardOk = !settings.edgeHandleOnlyWithKeyboard || KotodanaAccessibilityService.isKeyboardVisible
+        if (settings.edgeHandleEnabled && keyboardOk && Settings.canDrawOverlays(this)) {
             overlayManager.showEdgeHandle(
                 onRight = settings.edgeHandleOnRight,
                 yFraction = settings.edgeHandleYFraction

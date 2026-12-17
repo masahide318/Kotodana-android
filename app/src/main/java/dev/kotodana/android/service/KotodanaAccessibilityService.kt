@@ -10,10 +10,17 @@ class KotodanaAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+        updateKeyboardVisibility()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        val pkg = event?.packageName?.toString() ?: return
+        if (event == null) return
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED ||
+            event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+        ) {
+            updateKeyboardVisibility()
+        }
+        val pkg = event.packageName?.toString() ?: return
         if (pkg == packageName || pkg == "com.android.systemui") return
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             lastForegroundPackage = pkg
@@ -26,7 +33,21 @@ class KotodanaAccessibilityService : AccessibilityService() {
         if (instance === this) {
             instance = null
         }
+        setKeyboardVisible(false)
         super.onDestroy()
+    }
+
+    private fun updateKeyboardVisibility() {
+        val visible = runCatching {
+            windows?.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD } == true
+        }.getOrDefault(false)
+        setKeyboardVisible(visible)
+    }
+
+    private fun setKeyboardVisible(visible: Boolean) {
+        if (isKeyboardVisible == visible) return
+        isKeyboardVisible = visible
+        onKeyboardVisibilityChanged?.invoke(visible)
     }
 
     /**
@@ -68,6 +89,13 @@ class KotodanaAccessibilityService : AccessibilityService() {
         @Volatile
         var lastForegroundPackage: String? = null
             private set
+
+        @Volatile
+        var isKeyboardVisible: Boolean = false
+            private set
+
+        @Volatile
+        var onKeyboardVisibilityChanged: ((Boolean) -> Unit)? = null
 
         val isConnected: Boolean
             get() = instance != null
