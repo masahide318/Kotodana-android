@@ -96,14 +96,14 @@ class ClipboardMonitorService : Service() {
         )
 
         val notification: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_tile_shelf)
+            .setSmallIcon(R.drawable.kotodana_notification)
             .setContentTitle("Kotodana 常駐中")
             .setContentText("クリップボード履歴の記録とシェルフ呼び出し待機中")
             .setOngoing(true)
             .setSilent(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setContentIntent(openAppIntent)
-            .addAction(R.drawable.ic_tile_shelf, "シェルフを開く", openShelfIntent)
+            .addAction(R.drawable.kotodana_notification, "シェルフを開く", openShelfIntent)
             .build()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
