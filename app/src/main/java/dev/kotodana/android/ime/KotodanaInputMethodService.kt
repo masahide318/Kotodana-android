@@ -1,5 +1,6 @@
 package dev.kotodana.android.ime
 
+import android.app.KeyguardManager
 import android.content.Intent
 import android.content.res.Configuration
 import android.inputmethodservice.InputMethodService
@@ -9,6 +10,9 @@ import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.core.view.WindowCompat
@@ -32,6 +36,9 @@ class KotodanaInputMethodService : InputMethodService() {
     /** 入力してから元のキーボードへ戻るまでの間の連続タップによる二重入力を防ぐ */
     private var isReturning = false
 
+    /** 端末のロック中は、認証前に履歴やスニペットを見せない */
+    private var isDeviceLocked by mutableStateOf(true)
+
     override fun onCreate() {
         super.onCreate()
         lifecycleOwner = OverlayLifecycleOwner().apply { onCreate() }
@@ -54,6 +61,7 @@ class KotodanaInputMethodService : InputMethodService() {
                 KotodanaTheme {
                     KeyboardShelfContent(
                         repository = KotodanaApp.instance.repository,
+                        isDeviceLocked = isDeviceLocked,
                         onReturn = { returnToPreviousKeyboard() },
                         onOpenManager = { openManager() },
                         onInputText = { text, historyId -> inputText(text, historyId) },
@@ -66,11 +74,17 @@ class KotodanaInputMethodService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        isDeviceLocked = getSystemService(KeyguardManager::class.java).isKeyguardLocked
         if (restarting) return
         mainHandler.removeCallbacks(returnRunnable)
         isReturning = false
         // 選択中のキーボードはクリップボードを読めるので、最新のコピーを取り込む
-        KotodanaApp.instance.clipboard.captureCurrentClipboard()
+        val clipboard = KotodanaApp.instance.clipboard
+        val isPrivate = info != null && isPrivateInputField(info.inputType, info.imeOptions)
+        when {
+            isPrivate -> clipboard.excludeCurrentClipboard()
+            !isDeviceLocked -> clipboard.captureCurrentClipboard()
+        }
     }
 
     // 文字を打つ代わりではなく棚なので、物理キーボードの接続中でも表示する
@@ -108,9 +122,12 @@ class KotodanaInputMethodService : InputMethodService() {
     }
 
     private fun returnToPreviousKeyboard() {
-        isReturning = false
+        mainHandler.removeCallbacks(returnRunnable)
+        // 切り替えが済むまでのタップを無視する。解除は次の onStartInputView で行う
+        isReturning = true
         if (switchToPreviousInputMethod()) return
         if (switchToNextInputMethod(false)) return
+        isReturning = false
         (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
     }
 

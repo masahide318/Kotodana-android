@@ -29,6 +29,7 @@ import dev.kotodana.android.overlay.ShelfTabsAndCards
 @Composable
 internal fun KeyboardShelfContent(
     repository: KotodanaRepository,
+    isDeviceLocked: Boolean,
     onReturn: () -> Unit,
     onOpenManager: () -> Unit,
     onInputText: (text: String, historyId: String?) -> Unit,
@@ -60,22 +61,33 @@ internal fun KeyboardShelfContent(
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("元のキーボードに戻る")
                 }
-                IconButton(onClick = onOpenManager) {
-                    Icon(
-                        imageVector = Icons.Outlined.Tune,
-                        contentDescription = "管理画面",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                if (!isDeviceLocked) {
+                    IconButton(onClick = onOpenManager) {
+                        Icon(
+                            imageVector = Icons.Outlined.Tune,
+                            contentDescription = "管理画面",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
             Spacer(modifier = Modifier.height(4.dp))
-            ShelfTabsAndCards(
-                repository = repository,
-                query = "",
-                onClearQuery = {},
-                onPasteText = onInputText,
-                onCopyText = onCopyText
-            )
+            if (isDeviceLocked) {
+                Text(
+                    text = "ロックを解除すると使えます",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 24.dp)
+                )
+            } else {
+                ShelfTabsAndCards(
+                    repository = repository,
+                    query = "",
+                    onClearQuery = {},
+                    onPasteText = onInputText,
+                    onCopyText = onCopyText
+                )
+            }
         }
     }
 }

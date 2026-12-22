@@ -22,6 +22,8 @@ class ClipboardController(
     @Volatile
     private var lastSelfWriteAt: Long = 0L
 
+    private val exclusion = ClipExclusion()
+
     fun writeText(text: String, label: String = "Kotodana") {
         lastSelfWriteHash = ContentHash.ofText(text)
         lastSelfWriteAt = System.currentTimeMillis()
@@ -34,18 +36,9 @@ class ClipboardController(
      * 機密データや直前の自アプリ書き込みはスキップする。
      */
     fun captureCurrentClipboard(): ClipItem? {
-        val clip = runCatching { clipboardManager.primaryClip }.getOrNull() ?: return null
-        if (clip.itemCount == 0) return null
-
-        val description = clip.description
-        if (isSensitive(description)) return null
-
-        val text = runCatching { clip.getItemAt(0).coerceToText(context)?.toString() }
-            .getOrNull()
-            ?.takeIf { it.isNotBlank() }
-            ?: return null
-
+        val text = readCurrentText() ?: return null
         val hash = ContentHash.ofText(text)
+        if (exclusion.shouldSkip(hash)) return null
         val now = System.currentTimeMillis()
         if (hash == lastSelfWriteHash && (now - lastSelfWriteAt) < SELF_WRITE_IGNORE_MS) {
             return null
@@ -61,6 +54,22 @@ class ClipboardController(
             sourceName = sourceName,
             now = now
         )
+    }
+
+    /**
+     * 現在のクリップボード内容を、別の内容に変わるまで履歴へ追加しないようにする。
+     * パスワード欄などで使われたコピーが、あとで別の画面を開いたときに保存されるのを防ぐ。
+     */
+    fun excludeCurrentClipboard() {
+        readCurrentText()?.let { exclusion.exclude(ContentHash.ofText(it)) }
+    }
+
+    private fun readCurrentText(): String? {
+        val clip = runCatching { clipboardManager.primaryClip }.getOrNull() ?: return null
+        if (clip.itemCount == 0 || isSensitive(clip.description)) return null
+        return runCatching { clip.getItemAt(0).coerceToText(context)?.toString() }
+            .getOrNull()
+            ?.takeIf { it.isNotBlank() }
     }
 
     private fun isSensitive(description: ClipDescription?): Boolean {
