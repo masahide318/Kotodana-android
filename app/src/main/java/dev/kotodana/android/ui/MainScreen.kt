@@ -54,9 +54,6 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -76,7 +73,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -274,9 +270,6 @@ fun MainScreen() {
                 MainTab.Settings -> SettingsTabContent(
                     permissionTick = permissionTick,
                     monitorEnabled = settings.monitorEnabled,
-                    edgeHandleEnabled = settings.edgeHandleEnabled,
-                    edgeHandleOnlyWithKeyboard = settings.edgeHandleOnlyWithKeyboard,
-                    edgeHandleOnRight = settings.edgeHandleOnRight,
                     onRequestNotification = {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                             notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -288,33 +281,6 @@ fun MainScreen() {
                             ClipboardMonitorService.start(context)
                         } else {
                             ClipboardMonitorService.stop(context)
-                        }
-                    },
-                    onToggleEdgeHandle = { enabled ->
-                        prefs.update { it.copy(edgeHandleEnabled = enabled) }
-                        if (settings.monitorEnabled) {
-                            ClipboardMonitorService.start(
-                                context,
-                                ClipboardMonitorService.ACTION_SYNC_SETTINGS
-                            )
-                        }
-                    },
-                    onToggleOnlyWithKeyboard = { onlyWithKeyboard ->
-                        prefs.update { it.copy(edgeHandleOnlyWithKeyboard = onlyWithKeyboard) }
-                        if (settings.monitorEnabled) {
-                            ClipboardMonitorService.start(
-                                context,
-                                ClipboardMonitorService.ACTION_SYNC_SETTINGS
-                            )
-                        }
-                    },
-                    onChangeEdgeSide = { onRight ->
-                        prefs.update { it.copy(edgeHandleOnRight = onRight) }
-                        if (settings.monitorEnabled) {
-                            ClipboardMonitorService.start(
-                                context,
-                                ClipboardMonitorService.ACTION_SYNC_SETTINGS
-                            )
                         }
                     },
                     onCopyAdbCommand = { cmd ->
@@ -801,19 +767,13 @@ private fun HistoryTabContent(
 private fun SettingsTabContent(
     permissionTick: Int,
     monitorEnabled: Boolean,
-    edgeHandleEnabled: Boolean,
-    edgeHandleOnlyWithKeyboard: Boolean,
-    edgeHandleOnRight: Boolean,
     onRequestNotification: () -> Unit,
     onToggleMonitor: (Boolean) -> Unit,
-    onToggleEdgeHandle: (Boolean) -> Unit,
-    onToggleOnlyWithKeyboard: (Boolean) -> Unit,
-    onChangeEdgeSide: (Boolean) -> Unit,
     onCopyAdbCommand: (String) -> Unit
 ) {
     val context = LocalContext.current
     val canOverlay = remember(permissionTick) { PermissionHelper.canDrawOverlays(context) }
-    val hasAccessibility = remember(permissionTick) { PermissionHelper.isAccessibilityEnabled(context) }
+    val hasKeyboard = remember(permissionTick) { PermissionHelper.isKeyboardEnabled(context) }
     val hasNotification = remember(permissionTick) { PermissionHelper.hasNotificationPermission(context) }
     val ignoringBattery = remember(permissionTick) { PermissionHelper.isIgnoringBatteryOptimizations(context) }
     val hasReadLogs = remember(permissionTick) { PermissionHelper.hasReadLogsPermission(context) }
@@ -847,10 +807,10 @@ private fun SettingsTabContent(
                     )
                     HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp))
                     PermissionRow(
-                        title = "ユーザー補助（自動貼り付け）",
-                        granted = hasAccessibility,
+                        title = "キーボード（タップで入力）",
+                        granted = hasKeyboard,
                         actionLabel = "設定を開く",
-                        onClick = { context.startActivity(PermissionHelper.accessibilitySettingsIntent()) }
+                        onClick = { context.startActivity(PermissionHelper.keyboardSettingsIntent()) }
                     )
                     HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp))
                     PermissionRow(
@@ -907,98 +867,6 @@ private fun SettingsTabContent(
                             )
                         }
                         Switch(checked = monitorEnabled, onCheckedChange = onToggleMonitor)
-                    }
-
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("画面端ハンドル", style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                "上下ドラッグで位置調整・タップでシェルフ表示",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Switch(checked = edgeHandleEnabled, onCheckedChange = onToggleEdgeHandle)
-                    }
-
-                    if (edgeHandleEnabled) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("キーボード表示時のみ表示", style = MaterialTheme.typography.bodyMedium)
-                                Text(
-                                    "文字入力中だけ画面端ハンドルを出します",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Switch(
-                                checked = edgeHandleOnlyWithKeyboard,
-                                onCheckedChange = onToggleOnlyWithKeyboard
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(10.dp))
-                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                            SegmentedButton(
-                                selected = !edgeHandleOnRight,
-                                onClick = { onChangeEdgeSide(false) },
-                                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2)
-                            ) {
-                                Text("左端")
-                            }
-                            SegmentedButton(
-                                selected = edgeHandleOnRight,
-                                onClick = { onChangeEdgeSide(true) },
-                                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2)
-                            ) {
-                                Text("右端")
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        item {
-            Text(
-                text = "バックグラウンド履歴監視（初回のみ PC から実行）",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
-        item {
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
-            ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Text(
-                        text = adbCommand,
-                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                            .padding(10.dp)
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    OutlinedButton(onClick = { onCopyAdbCommand(adbCommand) }) {
-                        Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("コマンドをコピー")
                     }
                 }
             }
