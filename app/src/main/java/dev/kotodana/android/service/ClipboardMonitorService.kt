@@ -57,7 +57,6 @@ class ClipboardMonitorService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startLogcatClipboardWatcherIfPermitted()
         when (intent?.action) {
-            ACTION_TOGGLE_SHELF -> overlayManager.toggleShelf()
             ACTION_OPEN_SHELF -> overlayManager.showShelf()
             ACTION_CLOSE_SHELF -> overlayManager.hideShelf()
             ACTION_STOP -> {
@@ -184,7 +183,6 @@ class ClipboardMonitorService : Service() {
 
         const val ACTION_START = "dev.kotodana.android.action.START"
         const val ACTION_STOP = "dev.kotodana.android.action.STOP"
-        const val ACTION_TOGGLE_SHELF = "dev.kotodana.android.action.TOGGLE_SHELF"
         const val ACTION_OPEN_SHELF = "dev.kotodana.android.action.OPEN_SHELF"
         const val ACTION_CLOSE_SHELF = "dev.kotodana.android.action.CLOSE_SHELF"
 

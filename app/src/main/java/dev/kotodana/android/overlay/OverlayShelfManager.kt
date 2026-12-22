@@ -88,10 +88,6 @@ class OverlayShelfManager(private val context: Context) {
         }
     }
 
-    fun toggleShelf() {
-        if (isShelfShowing) hideShelf() else showShelf()
-    }
-
     fun showShelf() {
         if (!Settings.canDrawOverlays(context)) {
             Toast.makeText(context, "他のアプリの上に表示する権限を許可してください", Toast.LENGTH_SHORT).show()
