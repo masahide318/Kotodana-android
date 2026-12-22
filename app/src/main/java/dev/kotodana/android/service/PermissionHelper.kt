@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import android.view.inputmethod.InputMethodManager
 import androidx.core.content.ContextCompat
 
 object PermissionHelper {
@@ -22,6 +23,11 @@ object PermissionHelper {
             Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
         ) ?: return false
         return enabled.split(':').any { it.equals(expected, ignoreCase = true) }
+    }
+
+    fun isKeyboardEnabled(context: Context): Boolean {
+        val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        return imm.enabledInputMethodList.any { it.packageName == context.packageName }
     }
 
     fun hasNotificationPermission(context: Context): Boolean {
@@ -52,6 +58,10 @@ object PermissionHelper {
 
     fun accessibilitySettingsIntent(): Intent =
         Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    fun keyboardSettingsIntent(): Intent =
+        Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     fun batteryOptimizationIntent(context: Context): Intent =

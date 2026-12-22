@@ -23,4 +23,4 @@ echo "Granting background clipboard detection permission via adb..."
 adb shell pm grant dev.kotodana.android android.permission.READ_LOGS
 adb shell appops set dev.kotodana.android READ_CLIPBOARD allow || true
 
-echo "Done! Open Kotodana on your device and enable Overlay & Accessibility permissions in the Settings tab."
+echo "Done! Open Kotodana on your device and enable the Overlay permission and the Kotodana keyboard in the Settings tab."

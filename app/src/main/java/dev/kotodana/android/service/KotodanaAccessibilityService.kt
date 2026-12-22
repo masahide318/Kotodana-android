@@ -32,6 +32,8 @@ class KotodanaAccessibilityService : AccessibilityService() {
     override fun onDestroy() {
         if (instance === this) {
             instance = null
+            // OFF 後に古いアプリ名が履歴のコピー元として残らないようにする
+            lastForegroundPackage = null
         }
         setKeyboardVisible(false)
         super.onDestroy()

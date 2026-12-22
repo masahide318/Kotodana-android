@@ -55,6 +55,19 @@
         </service>
 
         <service
+            android:name=".ime.KotodanaInputMethodService"
+            android:exported="true"
+            android:label="@string/keyboard_label"
+            android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data
+                android:name="android.view.im"
+                android:resource="@xml/input_method" />
+        </service>
+
+        <service
             android:name=".service.ShelfTileService"
             android:exported="true"
             android:icon="@drawable/kotodana_notification"

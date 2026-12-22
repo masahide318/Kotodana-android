@@ -75,12 +75,6 @@ fun ShelfOverlayContent(
     onCopyText: (text: String, historyId: String?) -> Unit,
     onOpenManager: () -> Unit
 ) {
-    val context = LocalContext.current
-    val history by repository.history.collectAsState()
-    val folders by repository.folders.collectAsState()
-    val snippets by repository.snippets.collectAsState()
-
-    var selectedTab by remember { mutableStateOf<ShelfTab>(ShelfTab.History) }
     var searchMode by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     val searchFocusRequester = remember { FocusRequester() }
@@ -89,29 +83,6 @@ fun ShelfOverlayContent(
         onRequestFocusable(searchMode)
         if (searchMode) {
             runCatching { searchFocusRequester.requestFocus() }
-        }
-    }
-
-    val isSearching = query.isNotBlank()
-    val cards: List<ShelfCard> = remember(isSearching, query, selectedTab, history, folders, snippets) {
-        if (isSearching) {
-            repository.searchAll(query)
-        } else {
-            when (val tab = selectedTab) {
-                ShelfTab.History -> history.map { ShelfCard.HistoryCard(it) }
-                is ShelfTab.Folder -> {
-                    val folder = folders.firstOrNull { it.id == tab.folderId }
-                    snippets
-                        .filter { it.folderId == tab.folderId }
-                        .map {
-                            ShelfCard.SnippetCard(
-                                snippet = it,
-                                folderName = folder?.name.orEmpty(),
-                                folderColorIndex = folder?.colorIndex ?: 0
-                            )
-                        }
-                }
-            }
         }
     }
 
@@ -240,89 +211,140 @@ fun ShelfOverlayContent(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // タブ行
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    item(key = "tab:history") {
-                        val selected = !isSearching && selectedTab == ShelfTab.History
-                        ShelfTabPill(
-                            selected = selected,
-                            label = "履歴",
-                            dotColor = null,
-                            showHistoryIcon = true,
-                            onClick = {
-                                query = ""
-                                selectedTab = ShelfTab.History
-                            }
-                        )
-                    }
-                    items(folders, key = { "tab:folder:${it.id}" }) { folder ->
-                        val selected = !isSearching && selectedTab == ShelfTab.Folder(folder.id)
-                        ShelfTabPill(
-                            selected = selected,
-                            label = folder.name,
-                            dotColor = FolderPalette.color(folder.colorIndex),
-                            showHistoryIcon = false,
-                            onClick = {
-                                query = ""
-                                selectedTab = ShelfTab.Folder(folder.id)
-                            }
-                        )
-                    }
-                }
+                ShelfTabsAndCards(
+                    repository = repository,
+                    query = query,
+                    onClearQuery = { query = "" },
+                    onPasteText = onPasteText,
+                    onCopyText = onCopyText
+                )
+            }
+        }
+    }
+}
 
-                Spacer(modifier = Modifier.height(12.dp))
+/**
+ * タブ行とカード列。オーバーレイシェルフとキーボード（IME）の両方で使う。
+ */
+@Composable
+internal fun ShelfTabsAndCards(
+    repository: KotodanaRepository,
+    query: String,
+    onClearQuery: () -> Unit,
+    onPasteText: (text: String, historyId: String?) -> Unit,
+    onCopyText: (text: String, historyId: String?) -> Unit
+) {
+    val context = LocalContext.current
+    val history by repository.history.collectAsState()
+    val folders by repository.folders.collectAsState()
+    val snippets by repository.snippets.collectAsState()
 
-                // カード列
-                if (cards.isEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(156.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = if (isSearching) "一致する項目がありません" else "まだ項目がありません",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                } else {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 14.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        items(cards, key = { it.stableId }) { card ->
-                            ShelfCardItem(
-                                card = card,
-                                onTapPaste = {
-                                    val historyId = (card as? ShelfCard.HistoryCard)?.clip?.id
-                                    onPasteText(card.textToPaste, historyId)
-                                },
-                                onTapCopy = {
-                                    val historyId = (card as? ShelfCard.HistoryCard)?.clip?.id
-                                    onCopyText(card.textToPaste, historyId)
-                                },
-                                onSaveAsSnippet = if (card is ShelfCard.HistoryCard) {
-                                    {
-                                        val targetFolder = folders.firstOrNull()
-                                        if (targetFolder != null) {
-                                            repository.promoteHistoryToSnippet(card.clip.id, targetFolder.id)
-                                            Toast.makeText(
-                                                context,
-                                                "「${targetFolder.name}」に保存しました",
-                                                Toast.LENGTH_SHORT
-                                            ).show()
-                                        }
-                                    }
-                                } else {
-                                    null
-                                }
+    var selectedTab by remember { mutableStateOf<ShelfTab>(ShelfTab.History) }
+    val isSearching = query.isNotBlank()
+    val cards: List<ShelfCard> = remember(isSearching, query, selectedTab, history, folders, snippets) {
+        if (isSearching) {
+            repository.searchAll(query)
+        } else {
+            when (val tab = selectedTab) {
+                ShelfTab.History -> history.map { ShelfCard.HistoryCard(it) }
+                is ShelfTab.Folder -> {
+                    val folder = folders.firstOrNull { it.id == tab.folderId }
+                    snippets
+                        .filter { it.folderId == tab.folderId }
+                        .map {
+                            ShelfCard.SnippetCard(
+                                snippet = it,
+                                folderName = folder?.name.orEmpty(),
+                                folderColorIndex = folder?.colorIndex ?: 0
                             )
                         }
+                }
+            }
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        // タブ行
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            item(key = "tab:history") {
+                val selected = !isSearching && selectedTab == ShelfTab.History
+                ShelfTabPill(
+                    selected = selected,
+                    label = "履歴",
+                    dotColor = null,
+                    showHistoryIcon = true,
+                    onClick = {
+                        onClearQuery()
+                        selectedTab = ShelfTab.History
                     }
+                )
+            }
+            items(folders, key = { "tab:folder:${it.id}" }) { folder ->
+                val selected = !isSearching && selectedTab == ShelfTab.Folder(folder.id)
+                ShelfTabPill(
+                    selected = selected,
+                    label = folder.name,
+                    dotColor = FolderPalette.color(folder.colorIndex),
+                    showHistoryIcon = false,
+                    onClick = {
+                        onClearQuery()
+                        selectedTab = ShelfTab.Folder(folder.id)
+                    }
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // カード列
+        if (cards.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(156.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = if (isSearching) "一致する項目がありません" else "まだ項目がありません",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        } else {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(cards, key = { it.stableId }) { card ->
+                    ShelfCardItem(
+                        card = card,
+                        onTapPaste = {
+                            val historyId = (card as? ShelfCard.HistoryCard)?.clip?.id
+                            onPasteText(card.textToPaste, historyId)
+                        },
+                        onTapCopy = {
+                            val historyId = (card as? ShelfCard.HistoryCard)?.clip?.id
+                            onCopyText(card.textToPaste, historyId)
+                        },
+                        onSaveAsSnippet = if (card is ShelfCard.HistoryCard) {
+                            {
+                                val targetFolder = folders.firstOrNull()
+                                if (targetFolder != null) {
+                                    repository.promoteHistoryToSnippet(card.clip.id, targetFolder.id)
+                                    Toast.makeText(
+                                        context,
+                                        "「${targetFolder.name}」に保存しました",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            }
+                        } else {
+                            null
+                        }
+                    )
                 }
             }
         }

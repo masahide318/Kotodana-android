@@ -40,6 +40,7 @@ import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -814,6 +815,7 @@ private fun SettingsTabContent(
     val context = LocalContext.current
     val canOverlay = remember(permissionTick) { PermissionHelper.canDrawOverlays(context) }
     val hasAccessibility = remember(permissionTick) { PermissionHelper.isAccessibilityEnabled(context) }
+    val hasKeyboard = remember(permissionTick) { PermissionHelper.isKeyboardEnabled(context) }
     val hasNotification = remember(permissionTick) { PermissionHelper.hasNotificationPermission(context) }
     val ignoringBattery = remember(permissionTick) { PermissionHelper.isIgnoringBatteryOptimizations(context) }
     val hasReadLogs = remember(permissionTick) { PermissionHelper.hasReadLogsPermission(context) }
@@ -847,7 +849,16 @@ private fun SettingsTabContent(
                     )
                     HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp))
                     PermissionRow(
-                        title = "ユーザー補助（自動貼り付け）",
+                        title = "キーボード（タップで入力）",
+                        granted = hasKeyboard,
+                        actionLabel = "設定を開く",
+                        onClick = { context.startActivity(PermissionHelper.keyboardSettingsIntent()) }
+                    )
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp))
+                    PermissionRow(
+                        title = "ユーザー補助（任意）",
+                        note = "ONの間は、PayPay など一部の決済・金融アプリが使えないことがあります",
+                        optional = true,
                         granted = hasAccessibility,
                         actionLabel = "設定を開く",
                         onClick = { context.startActivity(PermissionHelper.accessibilitySettingsIntent()) }
@@ -937,7 +948,11 @@ private fun SettingsTabContent(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("キーボード表示時のみ表示", style = MaterialTheme.typography.bodyMedium)
                                 Text(
-                                    "文字入力中だけ画面端ハンドルを出します",
+                                    if (edgeHandleOnlyWithKeyboard && !hasAccessibility) {
+                                        "ユーザー補助がOFFの間は表示されません"
+                                    } else {
+                                        "文字入力中だけ画面端ハンドルを出します"
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -1011,7 +1026,9 @@ private fun PermissionRow(
     title: String,
     granted: Boolean,
     actionLabel: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    note: String? = null,
+    optional: Boolean = false
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -1019,17 +1036,31 @@ private fun PermissionRow(
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Icon(
-            imageVector = if (granted) Icons.Outlined.CheckCircle else Icons.Outlined.WarningAmber,
+            imageVector = when {
+                granted -> Icons.Outlined.CheckCircle
+                optional -> Icons.Outlined.RadioButtonUnchecked
+                else -> Icons.Outlined.WarningAmber
+            },
             contentDescription = null,
-            tint = if (granted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+            tint = when {
+                granted -> MaterialTheme.colorScheme.primary
+                optional -> MaterialTheme.colorScheme.onSurfaceVariant
+                else -> MaterialTheme.colorScheme.error
+            },
             modifier = Modifier.size(20.dp)
         )
-        Text(
-            text = title,
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.weight(1f)
-        )
-        if (granted) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = title, style = MaterialTheme.typography.bodyMedium)
+            if (note != null) {
+                Text(
+                    text = note,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        // 任意の権限は、あとから OFF に戻せるよう許可後も設定への導線を残す
+        if (granted && !optional) {
             Text(
                 text = "許可済み",
                 style = MaterialTheme.typography.labelMedium,

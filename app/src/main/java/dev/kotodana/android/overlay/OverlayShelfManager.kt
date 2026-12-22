@@ -305,7 +305,7 @@ class OverlayShelfManager(private val context: Context) {
 
         val accessibility = KotodanaAccessibilityService.instance
         if (accessibility == null) {
-            Toast.makeText(context, "コピーしました（自動貼り付けにはユーザー補助をON）", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "コピーしました", Toast.LENGTH_SHORT).show()
             return
         }
 
