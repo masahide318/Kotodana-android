@@ -1,10 +1,6 @@
 package dev.kotodana.android.ui
 
-import android.Manifest
-import android.os.Build
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -139,15 +135,6 @@ fun MainScreen() {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    val notificationLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) {
-        permissionTick++
-        if (settings.monitorEnabled) {
-            ClipboardMonitorService.start(context)
-        }
-    }
-
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -270,11 +257,6 @@ fun MainScreen() {
                 MainTab.Settings -> SettingsTabContent(
                     permissionTick = permissionTick,
                     monitorEnabled = settings.monitorEnabled,
-                    onRequestNotification = {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        }
-                    },
                     onToggleMonitor = { enabled ->
                         prefs.update { it.copy(monitorEnabled = enabled) }
                         if (enabled) {
@@ -767,14 +749,12 @@ private fun HistoryTabContent(
 private fun SettingsTabContent(
     permissionTick: Int,
     monitorEnabled: Boolean,
-    onRequestNotification: () -> Unit,
     onToggleMonitor: (Boolean) -> Unit,
     onCopyAdbCommand: (String) -> Unit
 ) {
     val context = LocalContext.current
     val canOverlay = remember(permissionTick) { PermissionHelper.canDrawOverlays(context) }
     val hasKeyboard = remember(permissionTick) { PermissionHelper.isKeyboardEnabled(context) }
-    val hasNotification = remember(permissionTick) { PermissionHelper.hasNotificationPermission(context) }
     val ignoringBattery = remember(permissionTick) { PermissionHelper.isIgnoringBatteryOptimizations(context) }
     val hasReadLogs = remember(permissionTick) { PermissionHelper.hasReadLogsPermission(context) }
     val adbCommand = "adb shell pm grant ${context.packageName} android.permission.READ_LOGS"
@@ -811,13 +791,6 @@ private fun SettingsTabContent(
                         granted = hasKeyboard,
                         actionLabel = "設定を開く",
                         onClick = { context.startActivity(PermissionHelper.keyboardSettingsIntent()) }
-                    )
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp))
-                    PermissionRow(
-                        title = "通知（常駐サービス）",
-                        granted = hasNotification,
-                        actionLabel = "許可する",
-                        onClick = onRequestNotification
                     )
                     HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp))
                     PermissionRow(

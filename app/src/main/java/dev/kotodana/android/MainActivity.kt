@@ -5,7 +5,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import dev.kotodana.android.service.ClipboardMonitorService
-import dev.kotodana.android.service.PermissionHelper
 import dev.kotodana.android.ui.MainScreen
 import dev.kotodana.android.ui.theme.KotodanaTheme
 
@@ -25,7 +24,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         val app = KotodanaApp.instance
         app.clipboard.captureCurrentClipboard()
-        if (app.prefs.settings.value.monitorEnabled && PermissionHelper.hasNotificationPermission(this)) {
+        if (app.prefs.settings.value.monitorEnabled) {
             ClipboardMonitorService.start(this)
         }
     }

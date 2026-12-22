@@ -24,30 +24,22 @@ class ShelfTileService : TileService() {
 
     override fun onClick() {
         super.onClick()
-        if (!Settings.canDrawOverlays(this)) {
-            val intent = Intent(this, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                startActivityAndCollapse(
-                    PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE)
-                )
-            } else {
-                @Suppress("DEPRECATION")
-                startActivityAndCollapse(intent)
-            }
-            return
+        val target = if (Settings.canDrawOverlays(this)) {
+            OpenShelfActivity::class.java
+        } else {
+            MainActivity::class.java
         }
+        startAndCollapse(Intent(this, target).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
 
-        ClipboardMonitorService.start(this, ClipboardMonitorService.ACTION_OPEN_SHELF)
+    private fun startAndCollapse(intent: Intent) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            val collapseIntent = Intent(this, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            // タイルパネルを閉じるためのダミー起動はせず、シェルフオーバーレイを直接前面表示する
-            runCatching {
-                @Suppress("DEPRECATION")
-                sendBroadcast(Intent(Intent.ACTION_CLOSE_SYSTEM_DIALOGS))
-            }
-            collapseIntent.hashCode()
+            startActivityAndCollapse(
+                PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE)
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            startActivityAndCollapse(intent)
         }
     }
 }
