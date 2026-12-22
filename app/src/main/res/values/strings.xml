@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Kotodana</string>
-    <string name="accessibility_service_label">Kotodana 自動貼り付け</string>
-    <string name="accessibility_service_description">シェルフで選んだ履歴やスニペットを、現在開いているアプリの入力欄へ自動で貼り付けるために使用します。</string>
     <string name="keyboard_label">Kotodana シェルフ</string>
     <string name="tile_shelf_label">Kotodana シェルフ</string>
     <string name="notification_channel_name">Kotodana 常駐サービス</string>

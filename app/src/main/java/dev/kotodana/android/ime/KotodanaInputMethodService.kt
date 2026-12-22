@@ -25,7 +25,7 @@ import dev.kotodana.android.ui.theme.KotodanaTheme
 
 /**
  * 履歴・スニペットを並べるだけのキーボード。
- * ユーザー補助を使わずに、選んだテキストを入力欄へ直接入力して元のキーボードへ戻る。
+ * 選んだテキストを入力欄へ直接入力して元のキーボードへ戻る。
  */
 class KotodanaInputMethodService : InputMethodService() {
 

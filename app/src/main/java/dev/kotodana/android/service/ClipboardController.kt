@@ -44,14 +44,10 @@ class ClipboardController(
             return null
         }
 
-        val sourcePkg = KotodanaAccessibilityService.lastForegroundPackage
-            ?.takeIf { it != context.packageName }
-        val sourceName = sourcePkg?.let { resolveAppName(it) }
-
         return repository.addHistoryText(
             text = text,
-            sourcePackage = sourcePkg,
-            sourceName = sourceName,
+            sourcePackage = null,
+            sourceName = null,
             now = now
         )
     }
@@ -78,14 +74,6 @@ class ClipboardController(
             if (extras.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE, false)) return true
         }
         return extras.getBoolean("android.content.extra.IS_SENSITIVE", false)
-    }
-
-    private fun resolveAppName(packageName: String): String? {
-        return runCatching {
-            val pm = context.packageManager
-            val info = pm.getApplicationInfo(packageName, 0)
-            pm.getApplicationLabel(info)?.toString()
-        }.getOrNull()
     }
 
     companion object {

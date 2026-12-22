@@ -13,7 +13,6 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
-import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import dev.kotodana.android.KotodanaApp
@@ -52,11 +51,7 @@ class ClipboardMonitorService : Service() {
         startAsForeground()
         clipboardManager.addPrimaryClipChangedListener(clipChangedListener)
         KotodanaApp.instance.clipboard.captureCurrentClipboard()
-        KotodanaAccessibilityService.onKeyboardVisibilityChanged = {
-            mainHandler.post { syncOverlayHandle() }
-        }
         startLogcatClipboardWatcherIfPermitted()
-        syncOverlayHandle()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -65,12 +60,10 @@ class ClipboardMonitorService : Service() {
             ACTION_TOGGLE_SHELF -> overlayManager.toggleShelf()
             ACTION_OPEN_SHELF -> overlayManager.showShelf()
             ACTION_CLOSE_SHELF -> overlayManager.hideShelf()
-            ACTION_SYNC_SETTINGS -> syncOverlayHandle()
             ACTION_STOP -> {
                 stopSelf()
                 return START_NOT_STICKY
             }
-            else -> syncOverlayHandle()
         }
         return START_STICKY
     }
@@ -78,7 +71,6 @@ class ClipboardMonitorService : Service() {
     override fun onDestroy() {
         isRunning = false
         stopLogcatClipboardWatcher()
-        KotodanaAccessibilityService.onKeyboardVisibilityChanged = null
         runCatching { clipboardManager.removePrimaryClipChangedListener(clipChangedListener) }
         overlayManager.destroy()
         super.onDestroy()
@@ -135,19 +127,6 @@ class ClipboardMonitorService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
-
-    private fun syncOverlayHandle() {
-        val settings = KotodanaApp.instance.prefs.settings.value
-        val keyboardOk = !settings.edgeHandleOnlyWithKeyboard || KotodanaAccessibilityService.isKeyboardVisible
-        if (settings.edgeHandleEnabled && keyboardOk && Settings.canDrawOverlays(this)) {
-            overlayManager.showEdgeHandle(
-                onRight = settings.edgeHandleOnRight,
-                yFraction = settings.edgeHandleYFraction
-            )
-        } else {
-            overlayManager.hideEdgeHandle()
-        }
-    }
 
     private fun startAsForeground() {
         val openAppIntent = PendingIntent.getActivity(
@@ -208,7 +187,6 @@ class ClipboardMonitorService : Service() {
         const val ACTION_TOGGLE_SHELF = "dev.kotodana.android.action.TOGGLE_SHELF"
         const val ACTION_OPEN_SHELF = "dev.kotodana.android.action.OPEN_SHELF"
         const val ACTION_CLOSE_SHELF = "dev.kotodana.android.action.CLOSE_SHELF"
-        const val ACTION_SYNC_SETTINGS = "dev.kotodana.android.action.SYNC_SETTINGS"
 
         @Volatile
         var isRunning: Boolean = false
